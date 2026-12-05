@@ -9,7 +9,9 @@ const origin = z.url().transform((value) => new URL(value)).refine((url) =>
 export const databaseUrl = z.url({ protocol: /^postgres(ql)?$/ });
 
 export const authEnv = z.object({
-  PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+  HOST: z.enum(['0.0.0.0', '127.0.0.1']).default('0.0.0.0'),
+  PORT: z.coerce.number().int().min(0).max(65535).default(3001),
+  PORT_FILE: z.string().min(1).optional(),
   BETTER_AUTH_URL: origin,
   FRONTEND_URL: origin,
   BETTER_AUTH_SECRET: z.string().min(32),

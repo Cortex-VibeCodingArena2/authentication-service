@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { auth, env } from './auth.js';
@@ -24,7 +25,9 @@ app.onError((_error, c) => {
   return c.json({ error: 'internal_error' }, 500);
 });
 
-const server = serve({ fetch: app.fetch, hostname: '0.0.0.0', port: env.PORT });
+const server = serve({ fetch: app.fetch, hostname: env.HOST, port: env.PORT }, (info) => {
+  if (env.PORT_FILE) writeFileSync(env.PORT_FILE, String(info.port));
+});
 function shutdown() {
   if (draining) return;
   draining = true;
