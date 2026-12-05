@@ -1,0 +1,11 @@
+title = "Cortex Authentication Service Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore example env templates and CI test fixtures"
+paths = [
+  '''^\.env\.example$''',
+  '''^scripts/ci/tests/''',
+]
