@@ -1,0 +1,58 @@
+# Requires Docker Compose 2.24.4+
+x-database-url: &database-url
+  DATABASE_URL: postgresql://${POSTGRES_USER:-auth_user}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-auth_db}
+
+services:
+  postgres:
+    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-auth_db}
+      POSTGRES_USER: ${POSTGRES_USER:-auth_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks: [cortex_auth_private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  db-migrate:
+    image: ${AUTH_IMAGE:?AUTH_IMAGE is required}
+    command: [node, dist/db/migrate.js]
+    environment: *database-url
+    networks: [cortex_auth_private]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  authentication-service:
+    image: ${AUTH_IMAGE:?AUTH_IMAGE is required}
+    init: true
+    environment:
+      <<: *database-url
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://127.0.0.1:3001}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is required}
+      FRONTEND_URL: ${FRONTEND_URL:-http://127.0.0.1:5173}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET is required}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-cortex-api}
+    ports:
+      - target: 3001
+        host_ip: 127.0.0.1
+    networks: [cortex_auth_private]
+    depends_on:
+      db-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3001/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+networks:
+  cortex_auth_private:
+
+volumes:
+  pg_data:
