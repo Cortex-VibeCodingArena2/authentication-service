@@ -140,8 +140,25 @@ test('demo sign-in route is mounted only when provided and validates the id', as
   const off = createApp(deps);
   assert.equal((await off.request('/api/auth/demo/sign-in', { method: 'POST', body: '{"userId":"claire"}' })).status, 418);
 
-  const on = createApp({ ...deps, demoSignIn: async (id) => { calls.push(id); return new Response(null, { status: 204 }); } });
+  const on = createApp({
+    ...deps,
+    demoSignIn: async (id) => { calls.push(id); return new Response(null, { status: 204 }); },
+    demoAccounts: () => ({
+      company: { name: 'Cortex Demo', domain: 'cortex-demo.fr' },
+      accounts: [{ id: 'claire', name: 'Claire Laurent', email: 'claire@cortex-demo.fr', role: 'finance', service: 'Finance' }],
+    }),
+  });
   assert.equal((await on.request('/api/auth/demo/sign-in', { method: 'POST', body: '{"userId":"../x"}' })).status, 400);
   assert.equal((await on.request('/api/auth/demo/sign-in', { method: 'POST', body: '{"userId":"claire"}' })).status, 204);
-  assert.deepEqual(calls, ['claire']);
+  assert.equal((await on.request('/api/auth/demo/sign-in', { method: 'POST', body: '{"userId":"jean-luc"}' })).status, 204);
+  assert.deepEqual(calls, ['claire', 'jean-luc']);
+
+  const accountsOff = await off.request('/api/auth/demo/accounts');
+  assert.equal(accountsOff.status, 418);
+  const accountsOn = await on.request('/api/auth/demo/accounts');
+  assert.equal(accountsOn.status, 200);
+  assert.deepEqual(await accountsOn.json(), {
+    company: { name: 'Cortex Demo', domain: 'cortex-demo.fr' },
+    accounts: [{ id: 'claire', name: 'Claire Laurent', email: 'claire@cortex-demo.fr', role: 'finance', service: 'Finance' }],
+  });
 });
