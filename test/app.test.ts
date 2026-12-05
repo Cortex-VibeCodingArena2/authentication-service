@@ -118,6 +118,11 @@ test('buildAuthOptions enforces security hardening and Drizzle schema exposes ex
   });
   const localOpts = buildAuthOptions(localEnv, fakeDb);
   assert.equal(localOpts.advanced?.useSecureCookies, false);
+  assert.equal(localOpts.emailAndPassword?.enabled, false);
+
+  const demoOpts = buildAuthOptions(authEnv.parse({ ...localEnv, DEMO_LOGIN: 'true' }), fakeDb);
+  assert.equal(demoOpts.emailAndPassword?.enabled, true);
+  assert.equal(demoOpts.emailAndPassword?.disableSignUp, true);
   assert.equal(localOpts.user?.additionalFields?.role?.input, false);
   assert.equal(localOpts.user?.additionalFields?.role?.defaultValue, 'collaborateur');
 
@@ -127,4 +132,16 @@ test('buildAuthOptions enforces security hardening and Drizzle schema exposes ex
   assert.equal(getTableName(account), 'account');
   assert.equal(getTableName(verification), 'verification');
   assert.equal(getTableName(jwks), 'jwks');
+});
+
+test('demo sign-in route is mounted only when provided and validates the id', async () => {
+  const calls: string[] = [];
+  const deps = { checkReady: async () => undefined, handleAuth: () => new Response('auth', { status: 418 }) };
+  const off = createApp(deps);
+  assert.equal((await off.request('/api/auth/demo/sign-in', { method: 'POST', body: '{"userId":"claire"}' })).status, 418);
+
+  const on = createApp({ ...deps, demoSignIn: async (id) => { calls.push(id); return new Response(null, { status: 204 }); } });
+  assert.equal((await on.request('/api/auth/demo/sign-in', { method: 'POST', body: '{"userId":"../x"}' })).status, 400);
+  assert.equal((await on.request('/api/auth/demo/sign-in', { method: 'POST', body: '{"userId":"claire"}' })).status, 204);
+  assert.deepEqual(calls, ['claire']);
 });

@@ -1,13 +1,7 @@
 import { db, pool } from './index.js';
+import { DEMO_ACCOUNTS } from './demo-accounts.js';
 import { user } from './schema.js';
 
-export const DEMO_ACCOUNTS = [
-  { id: 'alexandre', name: 'Alexandre', email: 'alexandre@cortex-demo.fr', role: 'direction' },
-  { id: 'claire', name: 'Claire', email: 'claire@cortex-demo.fr', role: 'finance' },
-  { id: 'thomas', name: 'Thomas', email: 'thomas@cortex-demo.fr', role: 'tech' },
-  { id: 'camille', name: 'Camille', email: 'camille@cortex-demo.fr', role: 'dpo' },
-  { id: 'marc', name: 'Marc Lefèvre', email: 'marc.lefevre@cortex-demo.fr', role: 'tech' },
-] as const;
 
 try {
   for (const account of DEMO_ACCOUNTS) {

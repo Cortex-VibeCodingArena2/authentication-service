@@ -18,4 +18,6 @@ export const authEnv = z.object({
   GOOGLE_CLIENT_ID: z.string().trim().min(1),
   GOOGLE_CLIENT_SECRET: z.string().trim().min(1),
   JWT_AUDIENCE: z.string().min(1).default('cortex-api'),
+  // Connexion sans Google aux comptes de démo (seed-demo). Jamais activée par défaut.
+  DEMO_LOGIN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });

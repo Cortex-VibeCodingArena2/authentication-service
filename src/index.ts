@@ -3,12 +3,14 @@ import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
 import { auth, env } from './auth.js';
 import { pool } from './db/index.js';
+import { createDemoSignIn } from './demo-login.js';
 
 let draining = false;
 const app = createApp({
   checkReady: () => pool.query('SELECT 1'),
   handleAuth: (request) => auth.handler(request),
   isDraining: () => draining,
+  ...(env.DEMO_LOGIN ? { demoSignIn: await createDemoSignIn() } : {}),
 });
 
 const server = serve({ fetch: app.fetch, hostname: env.HOST, port: env.PORT }, (info) => {
