@@ -3,7 +3,7 @@ import { inArray } from 'drizzle-orm';
 import { auth } from './auth.js';
 import { db } from './db/index.js';
 import { account, user } from './db/schema.js';
-import { DEMO_ACCOUNTS } from './db/demo-accounts.js';
+import { loadDemoAccounts } from './db/demo-accounts.js';
 
 /**
  * Connexion démo : chaque compte de démo reçoit un compte « credential » avec un mot de passe
@@ -13,7 +13,7 @@ import { DEMO_ACCOUNTS } from './db/demo-accounts.js';
 export async function createDemoSignIn() {
   const password = randomBytes(24).toString('base64url');
   const hash = await (await auth.$context).password.hash(password);
-  const ids = DEMO_ACCOUNTS.map((a) => a.id);
+  const ids = loadDemoAccounts().map((a) => a.id);
   const users = await db.select({ id: user.id, email: user.email }).from(user).where(inArray(user.id, ids));
   if (users.length === 0) console.warn('DEMO_LOGIN: aucun compte de démo en base, lancer `npm run db:seed`');
   for (const u of users) {
