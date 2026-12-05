@@ -140,6 +140,8 @@ jobs:
     container:
       image: ${{ needs.resolve-ci-registry.outputs.host }}/ci/runner-ci:${{ needs.resolve-ci-registry.outputs.tag }}
     continue-on-error: true
+    outputs:
+      status: ${{ steps.outcome.outputs.status }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Start ephemeral Compose stack from candidate image
@@ -158,7 +160,8 @@ jobs:
           curl -fsS --noproxy '*' --max-time 5 "${base_url}/readyz" >/dev/null
           curl -fsS --noproxy '*' --max-time 5 "${base_url}/api/auth/ok" >/dev/null
           curl -fsS --noproxy '*' --max-time 5 "${base_url}/api/auth/jwks" >/dev/null
-      - run: ZAP_TARGET_URL="${CI_API_URL:?}/healthz" scripts/ci/run-zap-scans.sh
+      - id: zap
+        run: ZAP_TARGET_URL="${CI_API_URL:?}/healthz" scripts/ci/run-zap-scans.sh
       - if: always()
         run: |
           scripts/ci/stop-ephemeral-stack.sh
@@ -169,6 +172,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5 # v3.2.1
         with: {name: scan-findings-zap, path: ci-findings/zap.json, if-no-files-found: warn}
+      - name: Record final job status
+        id: outcome
+        if: always()
+        env:
+          CHECK_STATUS: ${{ job.status != 'success' && job.status || steps.zap.outcome || 'failure' }}
+        run: printf 'status=%s\n' "$CHECK_STATUS" >> "$GITHUB_OUTPUT"
 
   gitleaks:
     name: Gitleaks (non-blocking)
@@ -177,16 +186,25 @@ jobs:
     container:
       image: ${{ needs.resolve-ci-registry.outputs.host }}/ci/runner-ci:${{ needs.resolve-ci-registry.outputs.tag }}
     continue-on-error: true
+    outputs:
+      status: ${{ steps.outcome.outputs.status }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: {fetch-depth: 0}
-      - run: |
+      - id: scan
+        run: |
           report=$(mktemp)
           trap 'rm -f "$report"' EXIT
           python3 scripts/ci/scan-findings.py gitleaks --report "$report" -- gitleaks detect --source . --config .gitleaks.toml --redact --report-format json --report-path "$report"
       - if: always()
         uses: actions/upload-artifact@ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5 # v3.2.1
         with: {name: scan-findings-gitleaks, path: ci-findings/gitleaks.json, if-no-files-found: warn}
+      - name: Record final job status
+        id: outcome
+        if: always()
+        env:
+          CHECK_STATUS: ${{ job.status != 'success' && job.status || steps.scan.outcome || 'failure' }}
+        run: printf 'status=%s\n' "$CHECK_STATUS" >> "$GITHUB_OUTPUT"
 
   semgrep:
     name: Semgrep SAST (non-blocking)
@@ -195,9 +213,12 @@ jobs:
     container:
       image: ${{ needs.resolve-ci-registry.outputs.host }}/ci/runner-ci:${{ needs.resolve-ci-registry.outputs.tag }}
     continue-on-error: true
+    outputs:
+      status: ${{ steps.outcome.outputs.status }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: |
+      - id: scan
+        run: |
           semgrep_bin="$(command -v semgrep || find /opt/venvs -maxdepth 3 -name semgrep -type f -executable 2>/dev/null | head -n1 || true)"
           test -n "$semgrep_bin"
           python3 scripts/ci/scan-findings.py semgrep --sonar-report -- "$semgrep_bin" scan --config auto --json
@@ -207,6 +228,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5 # v3.2.1
         with: {name: sonar-semgrep, path: ci-findings/sonar/semgrep.sarif, if-no-files-found: warn}
+      - name: Record final job status
+        id: outcome
+        if: always()
+        env:
+          CHECK_STATUS: ${{ job.status != 'success' && job.status || steps.scan.outcome || 'failure' }}
+        run: printf 'status=%s\n' "$CHECK_STATUS" >> "$GITHUB_OUTPUT"
 
   trivy-fs:
     name: Trivy Filesystem Scan (non-blocking)
@@ -215,12 +242,21 @@ jobs:
     container:
       image: ${{ needs.resolve-ci-registry.outputs.host }}/ci/runner-ci:${{ needs.resolve-ci-registry.outputs.tag }}
     continue-on-error: true
+    outputs:
+      status: ${{ steps.outcome.outputs.status }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: python3 scripts/ci/scan-findings.py trivy -- trivy fs --scanners vuln --format json --exit-code 0 --ignorefile .trivyignore .
+      - id: scan
+        run: python3 scripts/ci/scan-findings.py trivy -- trivy fs --scanners vuln --format json --exit-code 0 --ignorefile .trivyignore .
       - if: always()
         uses: actions/upload-artifact@ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5 # v3.2.1
         with: {name: scan-findings-trivy, path: ci-findings/trivy.json, if-no-files-found: warn}
+      - name: Record final job status
+        id: outcome
+        if: always()
+        env:
+          CHECK_STATUS: ${{ job.status != 'success' && job.status || steps.scan.outcome || 'failure' }}
+        run: printf 'status=%s\n' "$CHECK_STATUS" >> "$GITHUB_OUTPUT"
 
   hadolint:
     name: Hadolint (non-blocking)
@@ -229,15 +265,24 @@ jobs:
     container:
       image: ${{ needs.resolve-ci-registry.outputs.host }}/ci/runner-ci:${{ needs.resolve-ci-registry.outputs.tag }}
     continue-on-error: true
+    outputs:
+      status: ${{ steps.outcome.outputs.status }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: python3 scripts/ci/scan-findings.py hadolint --sonar-report -- hadolint --config .hadolint.yaml --failure-threshold error --format json Dockerfile
+      - id: scan
+        run: python3 scripts/ci/scan-findings.py hadolint --sonar-report -- hadolint --config .hadolint.yaml --failure-threshold error --format json Dockerfile
       - if: always()
         uses: actions/upload-artifact@ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5 # v3.2.1
         with: {name: scan-findings-hadolint, path: ci-findings/hadolint.json, if-no-files-found: warn}
       - if: always()
         uses: actions/upload-artifact@ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5 # v3.2.1
         with: {name: sonar-hadolint, path: ci-findings/sonar/hadolint.json, if-no-files-found: warn}
+      - name: Record final job status
+        id: outcome
+        if: always()
+        env:
+          CHECK_STATUS: ${{ job.status != 'success' && job.status || steps.scan.outcome || 'failure' }}
+        run: printf 'status=%s\n' "$CHECK_STATUS" >> "$GITHUB_OUTPUT"
 
   checkov:
     name: Checkov IaC Scan (non-blocking)
@@ -246,18 +291,27 @@ jobs:
     container:
       image: ${{ needs.resolve-ci-registry.outputs.host }}/ci/runner-ci:${{ needs.resolve-ci-registry.outputs.tag }}
     continue-on-error: true
+    outputs:
+      status: ${{ steps.outcome.outputs.status }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: |
+      - id: scan
+        run: |
           checkov_bin="$(command -v checkov || find /opt/venvs -maxdepth 3 -name checkov -type f -executable 2>/dev/null | head -n1 || true)"
           test -n "$checkov_bin"
-          python3 scripts/ci/scan-findings.py checkov -- "$checkov_bin" -f Dockerfile --framework dockerfile --skip-check CKV_DOCKER_2 --output json --quiet || true
+          python3 scripts/ci/scan-findings.py checkov -- "$checkov_bin" -f Dockerfile --framework dockerfile --skip-check CKV_DOCKER_2 --output json --quiet
       - if: always()
         uses: actions/upload-artifact@ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5 # v3.2.1
         with:
           name: scan-findings-checkov
           path: ci-findings/checkov.json
           if-no-files-found: warn
+      - name: Record final job status
+        id: outcome
+        if: always()
+        env:
+          CHECK_STATUS: ${{ job.status != 'success' && job.status || steps.scan.outcome || 'failure' }}
+        run: printf 'status=%s\n' "$CHECK_STATUS" >> "$GITHUB_OUTPUT"
 
   sonarqube:
     name: SonarQube (non-blocking)
@@ -267,6 +321,8 @@ jobs:
     container:
       image: ${{ needs.resolve-ci-registry.outputs.host }}/ci/runner-ci:${{ needs.resolve-ci-registry.outputs.tag }}
     continue-on-error: true
+    outputs:
+      status: ${{ steps.outcome.outputs.status }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: {fetch-depth: 0}
@@ -280,6 +336,7 @@ jobs:
         continue-on-error: true
         with: {name: sonar-hadolint, path: ci-external-reports}
       - name: Run SonarQube analysis
+        id: scan
         env:
           DOPPLER_TOKEN: "${{ secrets.DOPPLER_CI_SERVICE_TOKEN || secrets['DOPPLER_CI_SERVICE-TOKEN'] }}"
           SONAR_TOKEN: "${{ secrets.SONAR_TOKEN }}"
@@ -299,6 +356,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5 # v3.2.1
         with: {name: scan-findings-sonarqube, path: ci-findings/sonarqube.json, if-no-files-found: warn}
+      - name: Record final job status
+        id: outcome
+        if: always()
+        env:
+          CHECK_STATUS: ${{ job.status != 'success' && job.status || steps.scan.outcome || 'failure' }}
+        run: printf 'status=%s\n' "$CHECK_STATUS" >> "$GITHUB_OUTPUT"
 
   notify-discord:
     name: Notify Discord
@@ -317,13 +380,13 @@ jobs:
           CI_CHECK_QUICK_CHECKS: "${{ needs.quick-checks.result }}"
           CI_CHECK_INTEGRATION_DB: "${{ needs.integration-api-qa.result }}"
           CI_CHECK_BUILD_PUBLISH: "${{ needs.build-and-publish.result }}"
-          CI_CHECK_BRUNO_ZAP: "${{ needs.api-smoke-bruno-and-zap.result }}"
-          CI_CHECK_GITLEAKS: "${{ needs.gitleaks.result }}"
-          CI_CHECK_SEMGREP: "${{ needs.semgrep.result }}"
-          CI_CHECK_TRIVY_FS: "${{ needs.trivy-fs.result }}"
-          CI_CHECK_HADOLINT: "${{ needs.hadolint.result }}"
-          CI_CHECK_CHECKOV: "${{ needs.checkov.result }}"
-          CI_CHECK_SONARQUBE: "${{ needs.sonarqube.result }}"
+          CI_CHECK_BRUNO_ZAP: "${{ needs.api-smoke-bruno-and-zap.result != 'success' && needs.api-smoke-bruno-and-zap.result || needs.api-smoke-bruno-and-zap.outputs.status || needs.api-smoke-bruno-and-zap.result }}"
+          CI_CHECK_GITLEAKS: "${{ needs.gitleaks.result != 'success' && needs.gitleaks.result || needs.gitleaks.outputs.status || needs.gitleaks.result }}"
+          CI_CHECK_SEMGREP: "${{ needs.semgrep.result != 'success' && needs.semgrep.result || needs.semgrep.outputs.status || needs.semgrep.result }}"
+          CI_CHECK_TRIVY_FS: "${{ needs.trivy-fs.result != 'success' && needs.trivy-fs.result || needs.trivy-fs.outputs.status || needs.trivy-fs.result }}"
+          CI_CHECK_HADOLINT: "${{ needs.hadolint.result != 'success' && needs.hadolint.result || needs.hadolint.outputs.status || needs.hadolint.result }}"
+          CI_CHECK_CHECKOV: "${{ needs.checkov.result != 'success' && needs.checkov.result || needs.checkov.outputs.status || needs.checkov.result }}"
+          CI_CHECK_SONARQUBE: "${{ needs.sonarqube.result != 'success' && needs.sonarqube.result || needs.sonarqube.outputs.status || needs.sonarqube.result }}"
         run: |
           if [ -z "${DOPPLER_TOKEN:-}" ]; then
             echo "DOPPLER_CI_SERVICE_TOKEN unset; skipping Discord notification."
