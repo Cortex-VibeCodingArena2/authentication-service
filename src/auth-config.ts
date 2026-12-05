@@ -22,7 +22,8 @@ export function buildAuthOptions(
       useSecureCookies: env.BETTER_AUTH_URL.startsWith('https:'),
       ipAddress: { ipAddressHeaders: ['x-forwarded-for'] },
     },
-    emailAndPassword: { enabled: false },
+    // Activé seulement pour la connexion démo : pas d'inscription, mot de passe tiré au démarrage (demo-login.ts).
+    emailAndPassword: { enabled: env.DEMO_LOGIN, disableSignUp: true },
     user: {
       additionalFields: {
         role: {
