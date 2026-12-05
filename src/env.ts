@@ -1,0 +1,19 @@
+import { z } from 'zod';
+
+const origin = z.url().transform((value) => new URL(value)).refine((url) =>
+  !url.username && !url.password && url.href === `${url.origin}/` &&
+  (url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))),
+  'Use an HTTPS origin or a loopback HTTP origin',
+).transform((url) => url.origin);
+
+export const databaseUrl = z.url({ protocol: /^postgres(ql)?$/ });
+
+export const authEnv = z.object({
+  PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+  BETTER_AUTH_URL: origin,
+  FRONTEND_URL: origin,
+  BETTER_AUTH_SECRET: z.string().min(32),
+  GOOGLE_CLIENT_ID: z.string().trim().min(1),
+  GOOGLE_CLIENT_SECRET: z.string().trim().min(1),
+  JWT_AUDIENCE: z.string().min(1).default('cortex-api'),
+});
