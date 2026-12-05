@@ -23,6 +23,16 @@ export function buildAuthOptions(
       ipAddress: { ipAddressHeaders: ['x-forwarded-for'] },
     },
     emailAndPassword: { enabled: false },
+    user: {
+      additionalFields: {
+        role: {
+          type: 'string',
+          required: false,
+          defaultValue: 'collaborateur',
+          input: false,
+        },
+      },
+    },
     account: {
       encryptOAuthTokens: true,
       accountLinking: { enabled: false },
@@ -44,7 +54,11 @@ export function buildAuthOptions(
         issuer: env.BETTER_AUTH_URL,
         audience: env.JWT_AUDIENCE,
         expirationTime: '5m',
-        definePayload: ({ user }: { user: { id: string } }) => ({ sub: user.id }),
+        definePayload: ({ user }: { user: { id: string; email?: string; role?: string } }) => ({
+          sub: user.id,
+          ...(user.email ? { email: user.email } : {}),
+          role: typeof user.role === 'string' && user.role ? user.role : 'collaborateur',
+        }),
       },
       disableSettingJwtHeader: true,
     })],

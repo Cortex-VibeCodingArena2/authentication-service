@@ -11,7 +11,8 @@
     "start": "node dist/index.js",
     "test": "tsx --test test/*.test.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node dist/db/migrate.js"
+    "db:migrate": "node dist/db/migrate.js",
+    "db:seed": "node dist/db/seed-demo.js"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.29",

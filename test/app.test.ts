@@ -118,8 +118,11 @@ test('buildAuthOptions enforces security hardening and Drizzle schema exposes ex
   });
   const localOpts = buildAuthOptions(localEnv, fakeDb);
   assert.equal(localOpts.advanced?.useSecureCookies, false);
+  assert.equal(localOpts.user?.additionalFields?.role?.input, false);
+  assert.equal(localOpts.user?.additionalFields?.role?.defaultValue, 'collaborateur');
 
   assert.equal(getTableName(user), 'user');
+  assert.equal('role' in user, true);
   assert.equal(getTableName(session), 'session');
   assert.equal(getTableName(account), 'account');
   assert.equal(getTableName(verification), 'verification');
