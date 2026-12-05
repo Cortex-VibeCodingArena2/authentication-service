@@ -20,9 +20,10 @@ npm test
 | `BETTER_AUTH_URL` / `FRONTEND_URL` | Origine publique (émetteur du JWT) et origine du front | requis |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | OAuth Google | requis |
 | `JWT_AUDIENCE` | Audience du JWT | `cortex-api` |
+| `DEMO_LOGIN` | Active `POST /api/auth/demo/sign-in` | `false` |
 
 ## Comptes de démo
 
-`npm run db:seed` crée Alexandre (direction), Claire (finance), Thomas et Marc (tech), Camille (dpo).
+`npm run db:seed` crée Alexandre (direction), Claire (finance), Thomas et Marc (tech), Camille (dpo), définis dans `src/db/demo-accounts.ts`. Avec `DEMO_LOGIN=true`, `POST /api/auth/demo/sign-in {"userId":"claire"}` ouvre une session Better Auth normale pour ce compte, sans Google : chaque compte reçoit au démarrage un mot de passe aléatoire jamais exposé, et l'inscription par e-mail reste fermée. À n'activer que pour la démo.
 
 Chemins Better Auth désactivés : `/get-access-token`, `/refresh-token`, `/account-info`.
