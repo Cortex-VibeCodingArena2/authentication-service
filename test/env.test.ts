@@ -38,9 +38,16 @@ test('authEnv applies defaults and normalizes valid origins', () => {
     BETTER_AUTH_URL: 'http://[::1]:3000',
   });
   assert.equal(ipv6Loopback.BETTER_AUTH_URL, 'http://[::1]:3000');
+
+  const withDomain = authEnv.parse({ ...validBase, COOKIE_DOMAIN: ' .Midmac.FR. ' });
+  assert.equal(withDomain.COOKIE_DOMAIN, 'midmac.fr');
+  const blankDomain = authEnv.parse({ ...validBase, COOKIE_DOMAIN: '   ' });
+  assert.equal(blankDomain.COOKIE_DOMAIN, undefined);
 });
 
 test('authEnv rejects insecure origins, URLs with path/userinfo, and weak secrets', () => {
+  assert.throws(() => authEnv.parse({ ...validBase, COOKIE_DOMAIN: 'localhost' }));
+  assert.throws(() => authEnv.parse({ ...validBase, COOKIE_DOMAIN: 'bad domain' }));
   assert.throws(() => authEnv.parse({ ...validBase, BETTER_AUTH_URL: 'http://auth.example.com' }));
   assert.throws(() => authEnv.parse({ ...validBase, FRONTEND_URL: 'https://app.example.com/sub' }));
   assert.throws(() => authEnv.parse({ ...validBase, BETTER_AUTH_URL: 'https://user:pass@auth.example.com' }));

@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { test, type TestContext } from 'node:test';
 import { serve } from '@hono/node-server';
+import { betterAuth } from 'better-auth';
+import { memoryAdapter } from 'better-auth/adapters/memory';
 import { getTableName } from 'drizzle-orm';
 import { createApp } from '../src/app.js';
 import { buildAuthOptions } from '../src/auth-config.js';
+import { resolveCookiePrefix, resolveSharedCookieDomain } from '../src/cookie-domain.js';
 import { account, jwks, session, user, verification } from '../src/db/schema.js';
 import { authEnv } from '../src/env.js';
 
@@ -108,6 +111,8 @@ test('buildAuthOptions enforces security hardening and Drizzle schema exposes ex
   assert.equal(httpsOpts.account?.encryptOAuthTokens, true);
   assert.equal(httpsOpts.account?.accountLinking?.enabled, false);
   assert.equal(httpsOpts.socialProviders?.google.includeGrantedScopes, false);
+  assert.deepEqual(httpsOpts.advanced?.crossSubDomainCookies, { enabled: true, domain: 'cortex.example' });
+  assert.equal(httpsOpts.advanced?.cookiePrefix, 'better-auth-api');
 
   const localEnv = authEnv.parse({
     BETTER_AUTH_URL: 'http://localhost:8080',
@@ -118,6 +123,8 @@ test('buildAuthOptions enforces security hardening and Drizzle schema exposes ex
   });
   const localOpts = buildAuthOptions(localEnv, fakeDb);
   assert.equal(localOpts.advanced?.useSecureCookies, false);
+  assert.equal(localOpts.advanced?.crossSubDomainCookies, undefined);
+  assert.equal(localOpts.advanced?.cookiePrefix, undefined);
   assert.equal(localOpts.emailAndPassword?.enabled, false);
 
   const demoOpts = buildAuthOptions(authEnv.parse({ ...localEnv, DEMO_LOGIN: 'true' }), fakeDb);
@@ -161,4 +168,82 @@ test('demo sign-in route is mounted only when provided and validates the id', as
     company: { name: 'Cortex Demo', domain: 'cortex-demo.fr' },
     accounts: [{ id: 'claire', name: 'Claire Laurent', email: 'claire@cortex-demo.fr', role: 'finance', service: 'Finance' }],
   });
+});
+
+test('resolves shared cookie domain and env-scoped cookie prefix across sibling subdomains', () => {
+  assert.equal(
+    resolveSharedCookieDomain('https://api-ajna-dev.midmac.fr', 'https://ajna-dev.midmac.fr'),
+    'midmac.fr',
+  );
+  assert.equal(
+    resolveSharedCookieDomain('https://api-ajna.midmac.fr', 'https://ajna.midmac.fr'),
+    'midmac.fr',
+  );
+  assert.equal(
+    resolveCookiePrefix('https://api-ajna-dev.midmac.fr', 'midmac.fr'),
+    'better-auth-api-ajna-dev',
+  );
+  assert.equal(
+    resolveCookiePrefix('https://api-ajna.midmac.fr', 'midmac.fr'),
+    'better-auth-api-ajna',
+  );
+  assert.equal(resolveSharedCookieDomain('http://localhost:8080', 'http://localhost:5173'), undefined);
+  assert.equal(resolveSharedCookieDomain('http://127.0.0.1:8080', 'http://127.0.0.1:3000'), undefined);
+  assert.equal(resolveSharedCookieDomain('https://api.workers.dev', 'https://app.workers.dev'), undefined);
+  assert.equal(resolveSharedCookieDomain('https://api.foo.com', 'https://app.bar.org'), undefined);
+  assert.equal(
+    resolveSharedCookieDomain('https://api.foo.co.uk', 'https://app.foo.co.uk', '.foo.co.uk'),
+    'foo.co.uk',
+  );
+});
+
+test('OAuth state cookie is scoped to the shared parent domain so callback accepts it across subdomains', async () => {
+  const db = memoryAdapter({ user: [], session: [], account: [], verification: [], jwks: [] });
+  const devEnv = authEnv.parse({
+    BETTER_AUTH_URL: 'https://api-ajna-dev.midmac.fr',
+    FRONTEND_URL: 'https://ajna-dev.midmac.fr',
+    BETTER_AUTH_SECRET: 'c'.repeat(32),
+    GOOGLE_CLIENT_ID: 'gid',
+    GOOGLE_CLIENT_SECRET: 'gsec',
+  });
+  const authInstance = betterAuth(buildAuthOptions(devEnv, db));
+
+  const initRes = await authInstance.handler(
+    new Request('https://api-ajna-dev.midmac.fr/api/auth/sign-in/social', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'https://ajna-dev.midmac.fr',
+      },
+      body: JSON.stringify({
+        provider: 'google',
+        callbackURL: 'https://ajna-dev.midmac.fr/',
+        errorCallbackURL: 'https://ajna-dev.midmac.fr/',
+      }),
+    }),
+  );
+
+  assert.equal(initRes.status, 200);
+  const cookies = initRes.headers.getSetCookie();
+  const stateSetCookie = cookies.find((c) => c.startsWith('__Secure-better-auth-api-ajna-dev.state='));
+  assert.ok(stateSetCookie, `Expected env-scoped state cookie, got: ${cookies.join(' | ')}`);
+  assert.match(stateSetCookie, /;\s*Domain=midmac\.fr(?:;|$)/i);
+  assert.match(stateSetCookie, /;\s*Secure(?:;|$)/i);
+  assert.match(stateSetCookie, /;\s*HttpOnly(?:;|$)/i);
+
+  const payload = (await initRes.json()) as { url: string };
+  const state = new URL(payload.url).searchParams.get('state');
+  assert.ok(state);
+  const stateCookiePair = stateSetCookie.split(';')[0]!;
+
+  // Simulate Google redirecting back to api-ajna-dev.midmac.fr with the domain cookie attached.
+  const callbackRes = await authInstance.handler(
+    new Request(`https://api-ajna-dev.midmac.fr/api/auth/callback/google?state=${state}&error=access_denied`, {
+      method: 'GET',
+      headers: { cookie: stateCookiePair },
+    }),
+  );
+  assert.equal(callbackRes.status, 302);
+  // Proves state cookie validation succeeded (error is access_denied, not state_mismatch).
+  assert.equal(callbackRes.headers.get('location'), 'https://ajna-dev.midmac.fr/?error=access_denied');
 });

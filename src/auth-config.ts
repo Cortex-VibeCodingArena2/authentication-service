@@ -1,6 +1,7 @@
 import type { BetterAuthOptions } from 'better-auth';
 import { jwt } from 'better-auth/plugins';
 import type { z } from 'zod';
+import { resolveCookiePrefix, resolveSharedCookieDomain } from './cookie-domain.js';
 import type { authEnv } from './env.js';
 
 export type AuthEnv = z.infer<typeof authEnv>;
@@ -9,6 +10,9 @@ export function buildAuthOptions(
   env: AuthEnv,
   database: BetterAuthOptions['database'],
 ) {
+  const cookieDomain = resolveSharedCookieDomain(env.BETTER_AUTH_URL, env.FRONTEND_URL, env.COOKIE_DOMAIN);
+  const cookiePrefix = resolveCookiePrefix(env.BETTER_AUTH_URL, cookieDomain);
+
   return {
     baseURL: env.BETTER_AUTH_URL,
     basePath: '/api/auth',
@@ -21,6 +25,12 @@ export function buildAuthOptions(
     advanced: {
       useSecureCookies: env.BETTER_AUTH_URL.startsWith('https:'),
       ipAddress: { ipAddressHeaders: ['x-forwarded-for'] },
+      ...(cookieDomain
+        ? {
+            cookiePrefix,
+            crossSubDomainCookies: { enabled: true, domain: cookieDomain },
+          }
+        : {}),
     },
     // Activé seulement pour la connexion démo : pas d'inscription, mot de passe tiré au démarrage (demo-login.ts).
     emailAndPassword: { enabled: env.DEMO_LOGIN, disableSignUp: true },

@@ -6,6 +6,19 @@ const origin = z.url().transform((value) => new URL(value)).refine((url) =>
   'Use an HTTPS origin or a loopback HTTP origin',
 ).transform((url) => url.origin);
 
+const emptyToUndefined = (value: unknown) =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value;
+
+const cookieDomain = z.preprocess(
+  emptyToUndefined,
+  z.string().trim().transform((value) => value.replace(/^\.+|\.+$/g, '').toLowerCase())
+    .refine(
+      (value) => value.includes('.') && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(value),
+      'COOKIE_DOMAIN must be a valid domain name',
+    )
+    .optional(),
+);
+
 export const databaseUrl = z.url({ protocol: /^postgres(ql)?$/ });
 
 export const authEnv = z.object({
@@ -14,6 +27,7 @@ export const authEnv = z.object({
   PORT_FILE: z.string().min(1).optional(),
   BETTER_AUTH_URL: origin,
   FRONTEND_URL: origin,
+  COOKIE_DOMAIN: cookieDomain,
   BETTER_AUTH_SECRET: z.string().min(32),
   GOOGLE_CLIENT_ID: z.string().trim().min(1),
   GOOGLE_CLIENT_SECRET: z.string().trim().min(1),
