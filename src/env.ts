@@ -10,13 +10,17 @@ const origin = z.url().transform((value) => new URL(value)).refine((url) =>
 const emptyToUndefined = (value: unknown) =>
   typeof value === 'string' && value.trim() === '' ? undefined : value;
 
+function isCookieDomain(value: string): boolean {
+  const labels = value.split('.');
+  return labels.length >= 2 && labels.every((label) =>
+    /^[a-z0-9-]+$/.test(label) && !label.startsWith('-') && !label.endsWith('-'),
+  );
+}
+
 const cookieDomain = z.preprocess(
   emptyToUndefined,
   z.string().transform(normalizeCookieDomain)
-    .refine(
-      (value) => value.includes('.') && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(value),
-      'COOKIE_DOMAIN must be a valid domain name',
-    )
+    .refine(isCookieDomain, 'COOKIE_DOMAIN must be a valid domain name')
     .optional(),
 );
 

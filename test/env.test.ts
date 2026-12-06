@@ -45,11 +45,16 @@ test('authEnv applies defaults and normalizes valid origins', () => {
   assert.equal(blankDomain.COOKIE_DOMAIN, undefined);
 });
 
+test('authEnv validates each cookie domain label after normalization', () => {
+  const parsed = authEnv.parse({ ...validBase, COOKIE_DOMAIN: ' .A.api-2.Example.TEST. ' });
+  assert.equal(parsed.COOKIE_DOMAIN, 'a.api-2.example.test');
+
+  for (const COOKIE_DOMAIN of ['localhost', 'bad domain.test', '...', 'example..test', '-api.test', 'api-.test', 'api_dev.test', 'api\n.test']) {
+    assert.throws(() => authEnv.parse({ ...validBase, COOKIE_DOMAIN }), /COOKIE_DOMAIN must be a valid domain name/);
+  }
+});
+
 test('authEnv rejects insecure origins, URLs with path/userinfo, and weak secrets', () => {
-  assert.throws(() => authEnv.parse({ ...validBase, COOKIE_DOMAIN: 'localhost' }));
-  assert.throws(() => authEnv.parse({ ...validBase, COOKIE_DOMAIN: 'bad domain' }));
-  assert.throws(() => authEnv.parse({ ...validBase, COOKIE_DOMAIN: '...' }));
-  assert.throws(() => authEnv.parse({ ...validBase, COOKIE_DOMAIN: 'midmac..fr' }));
   assert.throws(() => authEnv.parse({ ...validBase, BETTER_AUTH_URL: 'http://auth.example.com' }));
   assert.throws(() => authEnv.parse({ ...validBase, FRONTEND_URL: 'https://app.example.com/sub' }));
   assert.throws(() => authEnv.parse({ ...validBase, BETTER_AUTH_URL: 'https://user:pass@auth.example.com' }));
