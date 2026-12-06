@@ -12,6 +12,18 @@ const SECOND_LEVEL_PUBLIC_SUFFIXES = new Set([
   'github.io', 'pages.dev', 'workers.dev', 'vercel.app', 'netlify.app', 'herokuapp.com', 'fly.dev',
 ]);
 
+function trimRepeatedEdges(value: string, character: '.' | '-'): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value[start] === character) start++;
+  while (end > start && value[end - 1] === character) end--;
+  return value.slice(start, end);
+}
+
+export function normalizeCookieDomain(value: string): string {
+  return trimRepeatedEdges(value.trim(), '.').toLowerCase();
+}
+
 function isLocalOrIp(hostname: string): boolean {
   const bare = hostname.replace(/^\[|\]$/g, '').toLowerCase();
   return bare === 'localhost' || bare.endsWith('.localhost') || isIP(bare) !== 0;
@@ -27,8 +39,7 @@ export function resolveSharedCookieDomain(
   explicitDomain?: string,
 ): string | undefined {
   if (explicitDomain) {
-    const normalized = explicitDomain.trim().replace(/^\.+|\.+$/g, '').toLowerCase();
-    return normalized || undefined;
+    return normalizeCookieDomain(explicitDomain) || undefined;
   }
 
   const primaryHost = new URL(primaryOrigin).hostname.toLowerCase();
@@ -63,6 +74,6 @@ export function resolveCookiePrefix(betterAuthUrl: string, cookieDomain?: string
   const host = new URL(betterAuthUrl).hostname.toLowerCase();
   const suffix = `.${cookieDomain}`;
   const scope = host.endsWith(suffix) ? host.slice(0, -suffix.length) : host;
-  const sanitized = scope.replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+  const sanitized = trimRepeatedEdges(scope.replace(/[^a-z0-9-]+/g, '-'), '-');
   return sanitized ? `better-auth-${sanitized}` : 'better-auth';
 }

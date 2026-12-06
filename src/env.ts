@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeCookieDomain } from './cookie-domain.js';
 
 const origin = z.url().transform((value) => new URL(value)).refine((url) =>
   !url.username && !url.password && url.href === `${url.origin}/` &&
@@ -11,7 +12,7 @@ const emptyToUndefined = (value: unknown) =>
 
 const cookieDomain = z.preprocess(
   emptyToUndefined,
-  z.string().trim().transform((value) => value.replace(/^\.+|\.+$/g, '').toLowerCase())
+  z.string().transform(normalizeCookieDomain)
     .refine(
       (value) => value.includes('.') && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(value),
       'COOKIE_DOMAIN must be a valid domain name',

@@ -197,6 +197,18 @@ test('resolves shared cookie domain and env-scoped cookie prefix across sibling 
   );
 });
 
+test('normalizes explicit cookie domains and trims separators from cookie prefixes', () => {
+  const primary = 'https://api.example.test';
+  const secondary = 'https://app.example.test';
+  assert.equal(resolveSharedCookieDomain(primary, secondary, '  ...EXAMPLE.TEST....  '), 'example.test');
+  assert.equal(resolveSharedCookieDomain(primary, secondary, '...'), undefined);
+  assert.equal(resolveSharedCookieDomain('http://[::1]:8080', 'http://[::2]:5173'), undefined);
+  assert.equal(resolveCookiePrefix('https://--api-dev--.example.test', 'example.test'), 'better-auth-api-dev');
+  assert.equal(resolveCookiePrefix('https://----.example.test', 'example.test'), 'better-auth');
+  assert.equal(resolveCookiePrefix('https://api.dev.example.test', 'example.test'), 'better-auth-api-dev');
+  assert.equal(resolveCookiePrefix(primary, 'other.test'), 'better-auth-api-example-test');
+});
+
 test('OAuth state cookie is scoped to the shared parent domain so callback accepts it across subdomains', async () => {
   const db = memoryAdapter({ user: [], session: [], account: [], verification: [], jwks: [] });
   const devEnv = authEnv.parse({
