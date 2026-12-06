@@ -95,15 +95,15 @@ test('auth routes forward GET/POST to handler, reject unsupported methods, and m
 test('buildAuthOptions enforces security hardening and Drizzle schema exposes expected tables', () => {
   const fakeDb = {} as Parameters<typeof buildAuthOptions>[1];
   const httpsEnv = authEnv.parse({
-    BETTER_AUTH_URL: 'https://api.cortex.example',
-    FRONTEND_URL: 'https://cortex.example',
+    BETTER_AUTH_URL: 'https://api.ajna.example',
+    FRONTEND_URL: 'https://ajna.example',
     BETTER_AUTH_SECRET: 'a'.repeat(32),
     GOOGLE_CLIENT_ID: 'gid',
     GOOGLE_CLIENT_SECRET: 'gsec',
   });
   const httpsOpts = buildAuthOptions(httpsEnv, fakeDb);
   assert.equal(httpsOpts.basePath, '/api/auth');
-  assert.deepEqual(httpsOpts.trustedOrigins, ['https://api.cortex.example', 'https://cortex.example']);
+  assert.deepEqual(httpsOpts.trustedOrigins, ['https://api.ajna.example', 'https://ajna.example']);
   assert.deepEqual(httpsOpts.disabledPaths, ['/get-access-token', '/refresh-token', '/account-info']);
   assert.equal(httpsOpts.telemetry?.enabled, false);
   assert.equal(httpsOpts.advanced?.useSecureCookies, true);
@@ -111,7 +111,7 @@ test('buildAuthOptions enforces security hardening and Drizzle schema exposes ex
   assert.equal(httpsOpts.account?.encryptOAuthTokens, true);
   assert.equal(httpsOpts.account?.accountLinking?.enabled, false);
   assert.equal(httpsOpts.socialProviders?.google.includeGrantedScopes, false);
-  assert.deepEqual(httpsOpts.advanced?.crossSubDomainCookies, { enabled: true, domain: 'cortex.example' });
+  assert.deepEqual(httpsOpts.advanced?.crossSubDomainCookies, { enabled: true, domain: 'ajna.example' });
   assert.equal(httpsOpts.advanced?.cookiePrefix, 'better-auth-api');
 
   const localEnv = authEnv.parse({
@@ -151,8 +151,8 @@ test('demo sign-in route is mounted only when provided and validates the id', as
     ...deps,
     demoSignIn: async (id) => { calls.push(id); return new Response(null, { status: 204 }); },
     demoAccounts: () => ({
-      company: { name: 'Cortex Demo', domain: 'cortex-demo.fr' },
-      accounts: [{ id: 'claire', name: 'Claire Laurent', email: 'claire@cortex-demo.fr', role: 'finance', service: 'Finance' }],
+      company: { name: 'Ajna', domain: 'ajna.fr' },
+      accounts: [{ id: 'claire', name: 'Claire Laurent', email: 'claire@ajna.fr', role: 'finance', service: 'Finance' }],
     }),
   });
   assert.equal((await on.request('/api/auth/demo/sign-in', { method: 'POST', body: '{"userId":"../x"}' })).status, 400);
@@ -165,8 +165,8 @@ test('demo sign-in route is mounted only when provided and validates the id', as
   const accountsOn = await on.request('/api/auth/demo/accounts');
   assert.equal(accountsOn.status, 200);
   assert.deepEqual(await accountsOn.json(), {
-    company: { name: 'Cortex Demo', domain: 'cortex-demo.fr' },
-    accounts: [{ id: 'claire', name: 'Claire Laurent', email: 'claire@cortex-demo.fr', role: 'finance', service: 'Finance' }],
+    company: { name: 'Ajna', domain: 'ajna.fr' },
+    accounts: [{ id: 'claire', name: 'Claire Laurent', email: 'claire@ajna.fr', role: 'finance', service: 'Finance' }],
   });
 });
 
