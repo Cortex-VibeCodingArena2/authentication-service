@@ -115,8 +115,8 @@ test('buildAuthOptions enforces security hardening and Drizzle schema exposes ex
   assert.equal(httpsOpts.advanced?.cookiePrefix, 'better-auth-api');
 
   const jwt = httpsOpts.plugins[0]?.options?.jwt;
-  assert.equal(jwt?.issuer, 'https://api.cortex.example');
-  assert.equal(jwt?.audience, 'cortex-api');
+  assert.equal(jwt?.issuer, httpsEnv.BETTER_AUTH_URL);
+  assert.equal(jwt?.audience, httpsEnv.JWT_AUDIENCE);
   const definePayload = jwt?.definePayload;
   assert.ok(definePayload);
   assert.deepEqual(definePayload({ user: { id: 'alice', email: 'alice@example.test', role: 'finance' } }), {
