@@ -67,7 +67,7 @@ else
   [[ $pg_port =~ ^[0-9]+$ ]]
 fi
 
-npm ci
+npm exec --yes --package=npm@11.21.3 -- npm ci
 npm run build
 npx --no-install drizzle-kit check
 

@@ -70,7 +70,7 @@ jobs:
         run: python3 -m unittest discover -s scripts/ci/tests
       - name: Build, check & audit authentication-service
         run: |
-          npm ci
+          npm exec --yes --package=npm@11.21.3 -- npm ci
           npm run build
           npx --no-install drizzle-kit check
           if compgen -G "test/*.test.ts" >/dev/null; then

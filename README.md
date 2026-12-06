@@ -5,7 +5,7 @@ Connexion des utilisateurs (Better Auth, Google) et émission du JWT de 5 minute
 ## Lancer
 
 ```bash
-npm ci
+npm ci  # npm 11.21.3, déclaré dans package.json
 npm run build && npm run db:migrate && npm run db:seed   # schéma + comptes de démo
 npm run dev
 npm test
