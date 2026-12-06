@@ -5,6 +5,7 @@ import { serve } from '@hono/node-server';
 import { betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { getTableName } from 'drizzle-orm';
+import { getTableConfig } from 'drizzle-orm/pg-core';
 import { createApp } from '../src/app.js';
 import { buildAuthOptions } from '../src/auth-config.js';
 import { resolveCookiePrefix, resolveSharedCookieDomain } from '../src/cookie-domain.js';
@@ -157,6 +158,24 @@ test('buildAuthOptions enforces security hardening and Drizzle schema exposes ex
   assert.equal(getTableName(account), 'account');
   assert.equal(getTableName(verification), 'verification');
   assert.equal(getTableName(jwks), 'jwks');
+});
+
+test('sessions and accounts index their user IDs and cascade user deletion', () => {
+  for (const table of [session, account]) {
+    const { indexes, foreignKeys } = getTableConfig(table);
+    assert.equal(indexes.length, 1);
+    const [indexedColumn] = indexes[0]?.config.columns ?? [];
+    assert.ok(indexedColumn && 'name' in indexedColumn);
+    assert.equal(indexedColumn.name, 'user_id');
+    assert.equal(foreignKeys.length, 1);
+    const [foreignKey] = foreignKeys;
+    assert.ok(foreignKey);
+    const { columns, foreignColumns } = foreignKey.reference();
+    assert.deepEqual(columns, [table.userId]);
+    assert.deepEqual(foreignColumns, [user.id]);
+    assert.equal(foreignKey.onDelete, 'cascade');
+  }
+  assert.deepEqual(getTableConfig(verification).indexes.map(({ config }) => config.name), ['verification_identifier_idx']);
 });
 
 test('demo sign-in route is mounted only when provided and validates the id', async () => {
