@@ -1,14 +1,12 @@
-import { db, pool } from './index.js';
 import { loadDemoAccounts } from './demo-accounts.js';
+import { db, pool } from './index.js';
 import { user } from './schema.js';
 
 try {
   const accounts = loadDemoAccounts();
-  for (const account of accounts) {
-    await db.insert(user).values({ id: account.id, name: account.name, email: account.email, role: account.role, emailVerified: true }).onConflictDoUpdate({
-      target: user.id,
-      set: { name: account.name, email: account.email, role: account.role, emailVerified: true },
-    });
+  for (const { id, name, email, role } of accounts) {
+    const profile = { name, email, role, emailVerified: true };
+    await db.insert(user).values({ id, ...profile }).onConflictDoUpdate({ target: user.id, set: profile });
   }
   console.info(`Seeded ${accounts.length} demo accounts`);
 } finally {
