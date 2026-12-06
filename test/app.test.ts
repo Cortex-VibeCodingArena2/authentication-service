@@ -76,7 +76,14 @@ test('auth routes forward GET/POST to handler, reject unsupported methods, and m
   assert.equal(postRes.status, 201);
   assert.equal(postRes.headers.get('x-auth-custom'), 'yes');
   assert.deepEqual(await postRes.json(), { ok: true });
-  assert.deepEqual(seen, [{ method: 'POST', path: '/api/auth/sign-in?next=%2F', body: '{"provider":"google"}' }]);
+  const getRes = await fetch(`${baseUrl}/api/auth/get-session`);
+  assert.equal(getRes.status, 201);
+  assert.deepEqual(await getRes.json(), { ok: true });
+  assert.deepEqual(seen, [
+    { method: 'POST', path: '/api/auth/sign-in?next=%2F', body: '{"provider":"google"}' },
+    { method: 'GET', path: '/api/auth/get-session', body: '' },
+  ]);
+  assert.equal((await fetch(`${baseUrl}/readyz`)).status, 200);
 
   const putRes = await fetch(`${baseUrl}/api/auth/sign-in`, { method: 'PUT' });
   assert.equal(putRes.status, 404);
@@ -166,7 +173,12 @@ test('demo sign-in route is mounted only when provided and validates the id', as
       accounts: [{ id: 'claire', name: 'Claire Laurent', email: 'claire@ajna.fr', role: 'finance', service: 'Finance' }],
     }),
   });
-  assert.equal((await on.request('/api/auth/demo/sign-in', { method: 'POST', body: '{"userId":"../x"}' })).status, 400);
+  for (const body of ['{', 'null', '{"userId":42}', '{"userId":"../x"}']) {
+    const response = await on.request('/api/auth/demo/sign-in', { method: 'POST', body });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: 'invalid_request' });
+  }
+  assert.deepEqual(calls, []);
   assert.equal((await on.request('/api/auth/demo/sign-in', { method: 'POST', body: '{"userId":"claire"}' })).status, 204);
   assert.equal((await on.request('/api/auth/demo/sign-in', { method: 'POST', body: '{"userId":"jean-luc"}' })).status, 204);
   assert.deepEqual(calls, ['claire', 'jean-luc']);
